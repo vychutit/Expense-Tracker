@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ExpenseTracker VERSION 1.0.0 LANGUAGES C CXX)
+project(ExpenseTracker VERSION 3.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,7 +20,7 @@ function(configure_project_target target_name)
     endif()
 
     if(MINGW)
-        target_link_options(${target_name} PRIVATE -static-libgcc -static-libstdc++)
+        target_link_options(${target_name} PRIVATE -static)
     endif()
 endfunction()
 
@@ -44,6 +44,9 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+
+# Tuong thich CMake 4.x voi CMakeLists.txt cua GLFW 3.4
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
 FetchContent_Declare(
     glfw
@@ -84,6 +87,14 @@ target_link_libraries(ExpenseTracker PRIVATE
     expense_core
     imgui_lib
 )
+if(WIN32)
+    target_link_libraries(ExpenseTracker PRIVATE comdlg32)
+    if(MSVC)
+        target_link_options(ExpenseTracker PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+    elseif(MINGW)
+        target_link_options(ExpenseTracker PRIVATE -mwindows $<$<CONFIG:Release>:-s>)
+    endif()
+endif()
 configure_project_target(ExpenseTracker)
 
 # ==========================================================
