@@ -1,0 +1,24 @@
+# Thu muc build CMake
+build/
+out/
+cmake-build-*/
+
+# File IDE / Editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+
+# File bien dich
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# Du lieu runtime nguoi dung
+monny_data.csv
+bao_cao_*.txt
