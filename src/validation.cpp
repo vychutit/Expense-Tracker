@@ -5,17 +5,17 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
+#include <string_view>
 
 namespace {
 
 struct Utf8CasePair {
-    const char* upper;
-    const char* lower;
+    std::string_view upper;
+    std::string_view lower;
 };
 
 // Bang anh xa chu hoa -> chu thuong tieng Viet (UTF-8)
-const Utf8CasePair kVietnameseCaseTable[] = {
+constexpr Utf8CasePair kVietnameseCaseTable[] = {
     {"À", "à"}, {"Á", "á"}, {"Ả", "ả"}, {"Ã", "ã"}, {"Ạ", "ạ"},
     {"Ă", "ă"}, {"Ằ", "ằ"}, {"Ắ", "ắ"}, {"Ẳ", "ẳ"}, {"Ẵ", "ẵ"}, {"Ặ", "ặ"},
     {"Â", "â"}, {"Ầ", "ầ"}, {"Ấ", "ấ"}, {"Ẩ", "ẩ"}, {"Ẫ", "ẫ"}, {"Ậ", "ậ"},
@@ -31,10 +31,24 @@ const Utf8CasePair kVietnameseCaseTable[] = {
     {"Ỳ", "ỳ"}, {"Ý", "ý"}, {"Ỷ", "ỷ"}, {"Ỹ", "ỹ"}, {"Ỵ", "ỵ"}
 };
 
-const std::size_t kVietnameseCaseCount =
-    sizeof(kVietnameseCaseTable) / sizeof(kVietnameseCaseTable[0]);
+bool fail_with_error(std::string* out_error, const char* message) {
+    if (out_error != nullptr) {
+        *out_error = message;
+    }
+    return false;
+}
 
 } // namespace
+
+int clamp_int(int value, int min_val, int max_val) {
+    if (value < min_val) {
+        return min_val;
+    }
+    if (value > max_val) {
+        return max_val;
+    }
+    return value;
+}
 
 std::string trim_string(const std::string& input) {
     std::size_t start = 0;
@@ -68,12 +82,11 @@ std::string utf8_to_lower_vietnamese(const std::string& input) {
         }
 
         bool matched = false;
-        for (std::size_t k = 0; k < kVietnameseCaseCount; ++k) {
-            std::size_t ulen = std::strlen(kVietnameseCaseTable[k].upper);
-            if (i + ulen <= input.size() &&
-                input.compare(i, ulen, kVietnameseCaseTable[k].upper) == 0) {
-                out.append(kVietnameseCaseTable[k].lower);
-                i += ulen;
+        for (const Utf8CasePair& pair : kVietnameseCaseTable) {
+            std::size_t len = pair.upper.size();
+            if (i + len <= input.size() && input.compare(i, len, pair.upper.data(), len) == 0) {
+                out.append(pair.lower.data(), pair.lower.size());
+                i += len;
                 matched = true;
                 break;
             }
@@ -93,77 +106,49 @@ bool is_leap_year(int year) {
 }
 
 int days_in_month(int month, int year) {
-    switch (month) {
-        case 1:
-        case 3:
-        case 5:
-        case 7:
-        case 8:
-        case 10:
-        case 12:
-            return 31;
-        case 4:
-        case 6:
-        case 9:
-        case 11:
-            return 30;
-        case 2:
-            return is_leap_year(year) ? 29 : 28;
-        default:
-            return 0;
+    if (month < 1 || month > 12) {
+        return 0;
     }
+    static constexpr int kDaysPerMonth[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    return (month == 2 && is_leap_year(year)) ? 29 : kDaysPerMonth[month - 1];
 }
 
 int day_of_week_monday0(int day, int month, int year) {
-    // Thuat toan Sakamoto: tra ve 0 = Chu Nhat, 1 = Thu 2, ..., 6 = Thu 7
-    static const int t[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
-    int y = year;
-    if (month < 3) {
-        y -= 1;
-    }
-    int sunday0 = (y + y / 4 - y / 100 + y / 400 + t[month - 1] + day) % 7;
-    return (sunday0 + 6) % 7; // Chuyen sang 0 = T2, ..., 6 = CN
+    // Thuat toan Sakamoto -> chuyen sang 0 = T2, ..., 6 = CN
+    static constexpr int kOffsets[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    int y = (month < 3) ? (year - 1) : year;
+    int sunday0 = (y + y / 4 - y / 100 + y / 400 + kOffsets[month - 1] + day) % 7;
+    return (sunday0 + 6) % 7;
 }
 
 std::string format_date_dmy(int day, int month, int year) {
     char buffer[16];
     std::snprintf(buffer, sizeof(buffer), "%02d/%02d/%04d", day, month, year);
-    return std::string(buffer);
+    return buffer;
 }
 
 bool parse_date_dmy(const std::string& date_str, int* out_day, int* out_month, int* out_year) {
     std::string trimmed = trim_string(date_str);
-    if (trimmed.size() != 10) {
-        return false;
-    }
-    if (trimmed[2] != '/' || trimmed[5] != '/') {
+    if (trimmed.size() != 10 || trimmed[2] != '/' || trimmed[5] != '/') {
         return false;
     }
 
-    const int digit_positions[8] = {0, 1, 3, 4, 6, 7, 8, 9};
-    for (int i = 0; i < 8; ++i) {
-        unsigned char ch = static_cast<unsigned char>(trimmed[static_cast<std::size_t>(digit_positions[i])]);
-        if (!std::isdigit(ch)) {
+    static constexpr int kDigitPos[8] = {0, 1, 3, 4, 6, 7, 8, 9};
+    for (int pos : kDigitPos) {
+        if (!std::isdigit(static_cast<unsigned char>(trimmed[static_cast<std::size_t>(pos)]))) {
             return false;
         }
     }
 
     int day = (trimmed[0] - '0') * 10 + (trimmed[1] - '0');
     int month = (trimmed[3] - '0') * 10 + (trimmed[4] - '0');
-    int year = (trimmed[6] - '0') * 1000 +
-               (trimmed[7] - '0') * 100 +
-               (trimmed[8] - '0') * 10 +
-               (trimmed[9] - '0');
+    int year = (trimmed[6] - '0') * 1000 + (trimmed[7] - '0') * 100 +
+               (trimmed[8] - '0') * 10 + (trimmed[9] - '0');
 
-    if (year < 1900 || year > 2100) {
+    if (year < kMinYear || year > kMaxYear || month < 1 || month > 12) {
         return false;
     }
-    if (month < 1 || month > 12) {
-        return false;
-    }
-
-    int max_day = days_in_month(month, year);
-    if (day < 1 || day > max_day) {
+    if (day < 1 || day > days_in_month(month, year)) {
         return false;
     }
 
@@ -191,18 +176,13 @@ bool parse_positive_amount(const std::string& raw_amount, double* out_amount) {
 
     int dot_count = 0;
     int digit_count = 0;
-
-    for (std::size_t i = 0; i < trimmed.size(); ++i) {
-        unsigned char ch = static_cast<unsigned char>(trimmed[i]);
+    for (char c : trimmed) {
+        unsigned char ch = static_cast<unsigned char>(c);
         if (std::isdigit(ch)) {
             ++digit_count;
-        } else if (ch == '.') {
+        } else if (ch == '.' && dot_count == 0) {
             ++dot_count;
-            if (dot_count > 1) {
-                return false;
-            }
         } else {
-            // Chan dau am, chu cai va ky tu la
             return false;
         }
     }
@@ -213,10 +193,7 @@ bool parse_positive_amount(const std::string& raw_amount, double* out_amount) {
 
     char* end_ptr = nullptr;
     double parsed = std::strtod(trimmed.c_str(), &end_ptr);
-    if (end_ptr == nullptr || *end_ptr != '\0') {
-        return false;
-    }
-    if (!std::isfinite(parsed) || parsed <= 0.0) {
+    if (end_ptr == nullptr || *end_ptr != '\0' || !std::isfinite(parsed) || parsed <= 0.0) {
         return false;
     }
 
@@ -235,46 +212,24 @@ bool validate_transaction_input(
     std::string* out_error
 ) {
     if (is_blank_string(raw_date)) {
-        if (out_error != nullptr) {
-            *out_error = "Vui lòng nhập ngày giao dịch (định dạng DD/MM/YYYY).";
-        }
-        return false;
+        return fail_with_error(out_error, "Vui lòng nhập ngày giao dịch (định dạng DD/MM/YYYY).");
     }
-
     if (!is_valid_date(raw_date)) {
-        if (out_error != nullptr) {
-            *out_error = "Ngày không hợp lệ! Vui lòng nhập đúng định dạng DD/MM/YYYY (VD: 10/12/2026).";
-        }
-        return false;
+        return fail_with_error(out_error, "Ngày không hợp lệ! Vui lòng nhập đúng định dạng DD/MM/YYYY (VD: 10/12/2026).");
     }
-
     if (is_blank_string(raw_amount)) {
-        if (out_error != nullptr) {
-            *out_error = "Vui lòng nhập số tiền giao dịch.";
-        }
-        return false;
+        return fail_with_error(out_error, "Vui lòng nhập số tiền giao dịch.");
     }
 
     double parsed_amount = 0.0;
     if (!parse_positive_amount(raw_amount, &parsed_amount)) {
-        if (out_error != nullptr) {
-            *out_error = "Số tiền không hợp lệ! Chỉ được nhập số dương lớn hơn 0 (không nhập chữ/ký tự lạ).";
-        }
-        return false;
+        return fail_with_error(out_error, "Số tiền không hợp lệ! Chỉ được nhập số dương lớn hơn 0 (không nhập chữ/ký tự lạ).");
     }
-
     if (is_blank_string(category)) {
-        if (out_error != nullptr) {
-            *out_error = "Vui lòng chọn danh mục giao dịch.";
-        }
-        return false;
+        return fail_with_error(out_error, "Vui lòng chọn danh mục giao dịch.");
     }
-
     if (is_blank_string(raw_note)) {
-        if (out_error != nullptr) {
-            *out_error = "Vui lòng nhập ghi chú mô tả cho giao dịch.";
-        }
-        return false;
+        return fail_with_error(out_error, "Vui lòng nhập ghi chú mô tả cho giao dịch.");
     }
 
     if (out_amount != nullptr) {

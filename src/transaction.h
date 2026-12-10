@@ -53,10 +53,10 @@ struct CategoryStat {
 
 struct FilterOptions {
     std::string keyword;
-    int type_filter;          // FILTER_TYPE_ALL / INCOME / EXPENSE
-    int category_index;       // 0 = Tat ca, 1..N = danh muc (index - 1)
-    bool only_selected_month; // Loc theo view_month/view_year
-    bool only_selected_day;   // Loc rieng ngay dang chon tren lich
+    int type_filter;           // FILTER_TYPE_ALL / INCOME / EXPENSE
+    int category_index;        // 0 = Tat ca, 1..N = danh muc (index - 1)
+    bool only_selected_month;  // Loc theo view_month/view_year
+    bool only_selected_day;    // Loc rieng ngay dang chon tren lich
     int view_month;
     int view_year;
     std::string selected_date; // DD/MM/YYYY
@@ -71,22 +71,20 @@ struct AppState {
     int view_month;
     int view_year;
     int selected_day;
-    int selected_month;
-    int selected_year;
 
     // Trang thai Form Them / Sua giao dich
-    int editing_id;            // -1 neu dang Them moi, > 0 neu dang Sua
+    int editing_id;            // -1 = Them moi, > 0 = Sua
     int form_type;             // 0 = Chi, 1 = Thu
     char form_date[16];        // DD/MM/YYYY
     int form_category_index;   // Chi so danh muc dang chon
-    char form_amount[32];      // Chuoi so tien nhap tu form
+    char form_amount[32];      // Chuoi so tien
     char form_note[256];       // Ghi chu giao dich
     char form_image_file[256]; // Ten file anh hoa don
 
     // Trang thai Tim kiem & Bo loc
     char search_query[128];
-    int filter_type;              // 0 = Tat ca, 1 = Thu, 2 = Chi
-    int filter_category_index;    // 0 = Tat ca, 1..6 = danh muc
+    int filter_type;           // 0 = Tat ca, 1 = Thu, 2 = Chi
+    int filter_category_index; // 0 = Tat ca, 1..6 = danh muc
     bool filter_only_selected_month;
     bool filter_only_selected_day;
 
@@ -94,11 +92,9 @@ struct AppState {
     int pending_delete_id;
     bool open_delete_popup;
 
-    // Thong bao phan hoi tren giao dien
+    // Thong bao phan hoi & duong dan CSV
     std::string error_message;
     std::string status_message;
-
-    // Duong dan file CSV luu tru tu dong
     std::string data_file_path;
 };
 
@@ -107,14 +103,16 @@ int get_category_count();
 const char* get_category_name(int index);
 int find_category_index(const std::string& category_name);
 
-// Tien ich ngay gio & dinh dang tien te
+// Tien ich ngay gio, dinh dang tien te & bo dem chuoi
 void get_today_dmy(int* out_day, int* out_month, int* out_year);
 std::string get_today_date_string();
+std::string get_selected_date_string(const AppState* state);
 std::string format_currency_vnd(double amount);
 std::string format_amount_plain(double amount);
 void copy_string_to_buffer(const std::string& src, char* dst, std::size_t dst_size);
+void set_app_feedback(AppState* state, bool is_error, const std::string& message);
 
-// Quan ly trang thai ung dung & dieu huong lich
+// Quan ly trang thai & dieu huong lich
 void init_app_state(AppState* state);
 void reset_form(AppState* state);
 void reset_filters(AppState* state);
@@ -148,7 +146,6 @@ bool update_transaction(
 
 bool delete_transaction_by_id(AppState* state, int id);
 bool begin_edit_transaction(AppState* state, int id);
-void cancel_edit_transaction(AppState* state);
 
 // Thong ke theo thang, theo ngay va theo tung danh muc
 SummaryStats calculate_monthly_summary(

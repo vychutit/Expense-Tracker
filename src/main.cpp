@@ -20,17 +20,12 @@ int main() {
         return 1;
     }
 
-    const char* glsl_version = "#version 330";
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
     GLFWwindow* window = glfwCreateWindow(
-        1340,
-        820,
-        "Expense Tracker - Quản lý thu chi cá nhân",
-        nullptr,
-        nullptr
+        1340, 820, "Expense Tracker - Quản lý thu chi cá nhân", nullptr, nullptr
     );
     if (window == nullptr) {
         glfwTerminate();
@@ -38,33 +33,29 @@ int main() {
     }
 
     glfwMakeContextCurrent(window);
-    glfwSwapInterval(1); // Bat VSync
+    glfwSwapInterval(1);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    io.IniFilename = nullptr; // Khong sinh file imgui.ini trong thu muc du an
+    io.IniFilename = nullptr;
 
     setup_ui_style();
-
-    UiFonts fonts;
+    UiFonts fonts = {};
     load_vietnamese_fonts(&fonts);
 
     ImGui_ImplGlfw_InitForOpenGL(window, true);
-    ImGui_ImplOpenGL3_Init(glsl_version);
+    ImGui_ImplOpenGL3_Init("#version 330");
 
-    // Khoi tao trang thai ung dung va tu dong nap du lieu tu monny_data.csv
-    AppState state;
+    AppState state = {};
     init_app_state(&state);
     if (!load_transactions_csv(&state)) {
-        state.error_message = "Không thể đọc dữ liệu từ file monny_data.csv.";
+        set_app_feedback(&state, true, "Không thể đọc dữ liệu từ file monny_data.csv.");
     }
 
-    // Vong lap chinh
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
-
         if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0) {
             glfwWaitEventsTimeout(0.05);
             continue;
@@ -77,22 +68,18 @@ int main() {
         render_main_window(&state, &fonts);
 
         ImGui::Render();
-        int display_w = 0;
-        int display_h = 0;
+        int display_w = 0, display_h = 0;
         glfwGetFramebufferSize(window, &display_w, &display_h);
         glViewport(0, 0, display_w, display_h);
         glClearColor(0.94f, 0.96f, 0.98f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-
         glfwSwapBuffers(window);
     }
 
-    // Don dep tai nguyen
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
-
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;
