@@ -65,6 +65,7 @@ else()
 endif()
 
 if(WIN32)
+    target_sources(ExpenseTracker PRIVATE assets/app_icon.rc)
     target_link_libraries(ExpenseTracker PRIVATE comdlg32)
     if(MSVC)
         target_link_options(ExpenseTracker PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)

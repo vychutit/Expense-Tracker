@@ -222,12 +222,26 @@ void draw_summary_card(
 
 void render_header_bar(AppState* state, const UiFonts* fonts) {
     ImFont* title_f = (fonts != nullptr) ? fonts->title : nullptr;
-    draw_styled_text(title_f, ImVec4(0.09f, 0.14f, 0.24f, 1.0f), "Quản Lý Thu Chi Cá Nhân - Expense Tracker");
+    float header_start_y = ImGui::GetCursorPosY();
+
+    if (fonts != nullptr && fonts->logo_texture != 0) {
+        ImGui::Image(fonts->logo_texture, ImVec2(32.0f, 32.0f));
+        ImGui::SameLine(0.0f, 10.0f);
+        ImGui::SetCursorPosY(header_start_y + 5.0f);
+    }
+
+    draw_styled_text(title_f, ImVec4(0.05f, 0.11f, 0.27f, 1.0f), "MONNY");
+    ImGui::SameLine(0.0f, 6.0f);
+    if (fonts != nullptr && fonts->logo_texture != 0) {
+        ImGui::SetCursorPosY(header_start_y + 5.0f);
+    }
+    draw_styled_text(title_f, ImVec4(0.24f, 0.34f, 0.48f, 1.0f), "- Quản Lý Thu Chi Cá Nhân");
 
     float title_end_x = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
     float right_start_x = ImGui::GetWindowWidth() - 516.0f - 16.0f;
     if (right_start_x > title_end_x + 16.0f) {
         ImGui::SameLine(right_start_x);
+        ImGui::SetCursorPosY(header_start_y + 2.0f);
     } else {
         ImGui::Spacing();
     }

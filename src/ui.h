@@ -11,6 +11,7 @@ struct UiFonts {
     ImFont* small_font;
     ImFont* bold;
     ImFont* title;
+    ImTextureID logo_texture;
 };
 
 // Cau hinh theme hien dai & nap font tieng Viet
